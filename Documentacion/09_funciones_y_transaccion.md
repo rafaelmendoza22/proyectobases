@@ -39,3 +39,13 @@ Usa los repuestos 281 a 284, que la semilla nunca usa en órdenes. El script fij
 ## Qué pasaría sin transacción
 
 Sin `begin`/`commit`, cada instrucción se confirma sola. En la corrida 2 quedaría la orden creada, el repuesto 281 ya descontado y una línea registrada, sin que el servicio se haya completado: stock que no corresponde a ningún trabajo real y una orden a medias. Con la transacción, o todo el trabajo queda registrado o no queda nada.
+
+## Relación con la normalización
+
+**Dato derivado y anomalía de modificación.** `orden_servicio` no tiene columna `total`. Si existiera, sería un dato derivado de las líneas de `detalle_orden_repuesto` y quedaría guardado dos veces. Al cambiar, agregar o borrar una línea habría que actualizar también el total, y si se olvida la base queda con datos contradictorios. Esa es la anomalía de modificación. Por eso el total se calcula con `fn_total_orden` cada vez que se necesita, igual que `v_compra_total` y `v_garantia_vigencia`.
+
+**Dependencia de la clave completa y 2FN.** La llave primaria de `detalle_orden_repuesto` es `(id_orden, id_repuesto)`. `cantidad` y `precio_unitario_aplicado` dependen de la llave completa, porque son la cantidad y el precio de ese repuesto en esa orden, no de solo una de las dos columnas. No hay dependencia parcial, así que la tabla cumple 2FN.
+
+**Por qué se guarda `precio_unitario_aplicado`.** No es redundancia: es un dato histórico, el precio del momento en que se usó el repuesto. Si el precio del catálogo cambia, las órdenes antiguas conservan su total. Se comprueba con la segunda parte de `seed/03b_demo_normalizacion_parte_a.sql`: se sube el precio dentro de una transacción, el total de la orden no cambia y se hace `rollback`.
+
+Los temas de cierre X+, 1FN, 3FN y BCNF por tabla los desarrolla la Parte C en `06_normalizacion.md`.
