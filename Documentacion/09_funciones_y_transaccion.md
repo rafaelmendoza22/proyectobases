@@ -49,3 +49,16 @@ Sin `begin`/`commit`, cada instrucción se confirma sola. En la corrida 2 quedar
 **Por qué se guarda `precio_unitario_aplicado`.** No es redundancia: es un dato histórico, el precio del momento en que se usó el repuesto. Si el precio del catálogo cambia, las órdenes antiguas conservan su total. Se comprueba con la segunda parte de `seed/03b_demo_normalizacion_parte_a.sql`: se sube el precio dentro de una transacción, el total de la orden no cambia y se hace `rollback`.
 
 Los temas de cierre X+, 1FN, 3FN y BCNF por tabla los desarrolla la Parte C en `06_normalizacion.md`.
+
+## Factura con mano de obra (migración 010)
+
+Hasta la migración 009 el esquema solo guardaba repuestos, así que `fn_total_orden` es el total de repuestos. Para obtener el valor de la factura de un taller real se agregó la mano de obra del mecánico, sin modificar las migraciones 001 a 006.
+
+- **`orden_servicio.mano_de_obra`:** columna nueva `numeric(10,2) not null default 0` con `check (mano_de_obra >= 0)`. Las órdenes existentes quedan en 0.
+- **`fn_registrar_mano_de_obra(p_id_orden, p_valor)`:** valida que el valor no sea negativo y que la orden exista, bloquea la fila con `for update` y guarda el valor. Si la orden ya fue entregada, rechaza el cambio porque la factura ya está cerrada.
+- **`fn_total_factura(p_id_orden)`:** devuelve `mano_de_obra + fn_total_orden(p_id_orden)`. `fn_total_orden` se conserva sin cambios y sigue siendo el total de repuestos.
+- **Permisos:** se revoca la ejecución a `public` y se otorga a `rol_aplicacion`, igual que en la migración 009.
+
+La mano de obra se guarda como columna y no se calcula, porque es un dato que el mecánico decide y no se deriva de otras tablas. El total de la factura sí se calcula, para no guardar un dato derivado. Demo: `seed/03c_demo_factura_mano_de_obra.sql`; su última instrucción provoca el error de valor negativo a propósito.
+
+**Impacto en el equipo:** `v_analisis_ordenes` (Parte C) calcula su total solo con repuestos; la Parte C decide si lo conserva así o suma `mano_de_obra`. La Parte D debe agregar la columna al diccionario, al esquema y al diagrama.
