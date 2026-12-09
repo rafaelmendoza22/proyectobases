@@ -345,7 +345,7 @@ PostgreSQL no indexa las claves foráneas por sí solo. Un índice en la FK acel
 | `orden_servicio.id_cita` | índice del `UNIQUE` | No hace falta |
 | `detalle_orden_repuesto.id_orden` | primera columna de la PK compuesta | No hace falta |
 | `detalle_orden_repuesto.id_repuesto` | `idx_detalle_repuesto` | Sí (caso 2) |
-| `cita.id_mecanico` | primera columna del `EXCLUDE` (GiST con `btree_gist`) | No hace falta |
+| `cita.id_mecanico` | `idx_cita_mecanico` (migración 005) | Sí (caso 1, análogo a las demás FK) |
 | `cita.id_vehiculo` | `idx_cita_vehiculo` | No (por analogía con el caso 1) |
 | `compra.id_proveedor` | `idx_compra_proveedor` | No (por analogía) |
 | `detalle_compra.id_compra` | primera columna de la PK compuesta | No hace falta |

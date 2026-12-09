@@ -23,10 +23,10 @@ Ambos roles se crean con `nologin`: no tienen contraseña ni permiten conexión 
 
 ## 3. Vista restringida: `v_analisis_ordenes`
 
-Muestra por cada orden: `id_orden`, `fecha_recepcion`, `fecha_entrega`, `estado`, `tipo` y `marca` del vehículo, `especialidad` del mecánico y `total`.
+Muestra por cada orden: `id_orden`, `fecha_recepcion`, `fecha_entrega`, `estado`, `tipo` y `marca` del vehículo, `especialidad` del mecánico, `total_repuestos` y `total_factura`.
 
 - **No incluye** nombres, teléfonos, correos ni direcciones, ni la placa o serie del vehículo.
-- El `total` se calcula dentro de la vista como la suma de `cantidad × precio_unitario_aplicado`. No llama a funciones, y vale 0 si la orden no tiene repuestos (`left join` con `coalesce`).
+- `total_repuestos` se calcula dentro de la vista como la suma de `cantidad × precio_unitario_aplicado`; vale 0 si la orden no tiene repuestos (`left join` con `coalesce`). `total_factura` le suma `orden_servicio.mano_de_obra` (migración 010). Ninguno de los dos llama a funciones de otra parte; ambos se calculan en línea dentro de la vista (migración 011).
 - Es una muestra de que un rol puede trabajar con información útil del negocio sin tocar los datos de las personas.
 
 ## 4. Datos personales y medida de protección

@@ -93,5 +93,5 @@ DETALLE_COMPRA(**id_compra FK, id_repuesto FK**, cantidad, costo_unitario)
 | Se agregaron `GARANTIA`, `HISTORIAL_ESTADO` y `ALERTAS_STOCK` | Cubrir garantías, trazabilidad de estados y las alertas de stock bajo (RF-10). |
 | `VEHICULO` pasa a tener especialización en `BICICLETA` y `MOTOCICLETA` | Los dos tipos tienen atributos propios (frenos y cambios vs. cilindraje y motor). |
 | `ORDEN_SERVICIO.id_mecanico`: de `SET NULL` a `NOT NULL` + `RESTRICT` | Resolvía una contradicción: el EER dice que toda orden tiene mecánico (1,1). Los mecánicos no se borran, se desactivan. |
-| La regla de citas solapadas pasa de "pendiente" a implementada con `EXCLUDE` | Ya es una restricción declarada y probada. |
+| La regla de citas solapadas pasa de "pendiente" a implementada con un trigger (`trg_cita_sin_solape`) | Se descartó `EXCLUDE`/`btree_gist`; el trigger valida antes de insertar/actualizar y se probó con 6 casos reales. |
 | `total` y `fecha_vencimiento` no se guardan | Son derivados; guardarlos violaría la 3FN. Se calculan en vistas. |
