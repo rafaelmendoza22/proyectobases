@@ -62,7 +62,32 @@ Ninguno de los dos scripts crea ni elimina bases de datos: es una decisión deli
 
 Restaurar directamente sobre `autorueda` solo tiene sentido en un escenario real de pérdida de datos, y por eso ese caso exige la segunda confirmación (`RESTAURAR`) descrita arriba.
 
-## 7. Comandos necesarios
+## 7. Evidencia real de respaldo y restauración
+
+Se ejecutaron `respaldar.bat` y `restaurar.bat` tal cual, sin modificaciones, siguiendo el procedimiento de la sección 6 (base destino `autorueda_restore`, creada vacía de antemano).
+
+- Respaldo generado: `autorueda_20261208_171633.backup`.
+- Conteo de filas, tabla por tabla, `autorueda` (original) vs. `autorueda_restore` (restaurada):
+
+| Tabla | `autorueda` | `autorueda_restore` |
+|---|---|---|
+| cliente | 2000 | 2000 |
+| vehiculo | 3000 | 3000 |
+| mecanico | 8 | 8 |
+| cita | 5000 | 5000 |
+| orden_servicio | 20001 | 20001 |
+| detalle_orden_repuesto | 59559 | 59559 |
+| repuesto | 300 | 300 |
+| historial_estado | 58982 | 58982 |
+| garantia | 5338 | 5338 |
+| proveedor | 15 | 15 |
+| compra | 400 | 400 |
+| detalle_compra | 1200 | 1200 |
+| alertas_stock | 185 | 185 |
+
+Las 13 tablas quedaron con conteos idénticos. También se confirmó que la restauración preservó la lógica de servidor: las 6 funciones (`fn_*`), los 2 triggers (`trg_cita_sin_solape`, `trg_orden_historial`) y las 3 vistas (`v_analisis_ordenes`, `v_compra_total`, `v_garantia_vigencia`) quedaron presentes en `autorueda_restore`.
+
+## 8. Comandos necesarios
 
 Los comandos que ejecutan los scripts, para referencia o para correrlos a mano si hiciera falta:
 
@@ -74,7 +99,7 @@ Los comandos que ejecutan los scripts, para referencia o para correrlos a mano s
 "C:\Program Files\PostgreSQL\18\bin\pg_restore.exe" -h localhost -p 5432 -U postgres -d autorueda_restore -1 autorueda_<fecha_hora>.backup
 ```
 
-## 8. Recomendaciones de seguridad
+## 9. Recomendaciones de seguridad
 
 - Ninguno de los dos scripts guarda la contraseña en disco; se pide en cada ejecución y solo vive como variable de entorno del proceso de `pg_dump`/`pg_restore` mientras corre.
 - No ejecutar `restaurar.bat` apuntando a `autorueda` salvo que se quiera reemplazar realmente los datos de trabajo; usar siempre una base vacía de prueba primero.

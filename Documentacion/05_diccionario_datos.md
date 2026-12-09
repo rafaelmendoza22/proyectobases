@@ -120,8 +120,9 @@ Restricciones: `ck_cita_horas` (`hora_fin > hora_inicio`). **No hay restricción
 | id_vehiculo | `integer` (FK) | No | Vehículo atendido. FK → `vehiculo` (restrict). | — |
 | id_mecanico | `integer` (FK) | No | Mecánico responsable (S-02: toda orden tiene uno). FK → `mecanico` (restrict). | — |
 | id_cita | `integer` (FK) | Sí | Cita que originó la orden, si la hubo (S-03: el cliente puede llegar sin cita). FK → `cita` (set null). | — |
+| mano_de_obra | `numeric(10,2)` | No | Valor cobrado por la mano de obra del mecánico (por defecto 0; migración `010`). No es un dato derivado: lo decide el mecánico, por eso se guarda en lugar de calcularse. El total de la factura (mano de obra + repuestos) se calcula con `fn_total_factura`, no se guarda. | — |
 
-Restricciones: `ck_orden_estado`; `ck_orden_fechas`; `ck_orden_entrega_coherente` (hay `fecha_entrega` si y solo si el estado es `entregado`); `uq_orden_cita` (una cita origina como máximo una orden).
+Restricciones: `ck_orden_estado`; `ck_orden_fechas`; `ck_orden_entrega_coherente` (hay `fecha_entrega` si y solo si el estado es `entregado`); `uq_orden_cita` (una cita origina como máximo una orden); `ck_orden_mano_de_obra` (`mano_de_obra >= 0`).
 
 ---
 

@@ -44,7 +44,7 @@ psql -d autorueda -f Documentacion/migrations/006_vistas.sql
 psql -d autorueda -f Documentacion/seed/02_rechazos.sql
 ```
 
-- `001` activa la extensión `btree_gist` (necesaria para evitar citas solapadas).
+- La regla de que un mecánico no tenga citas solapadas no usa `EXCLUDE`/`btree_gist`: la aplica el trigger `trg_cita_sin_solape` de la migración `008`.
 - Una migración ya aplicada no se edita: los cambios van en una migración nueva.
 - No hay credenciales en el repositorio.
 
