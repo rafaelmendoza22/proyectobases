@@ -8,7 +8,7 @@ Todos los datos del proyecto son ficticios. No se pegó información personal re
 
 | Parte | Integrante | Archivos | ¿Se usó IA? | Para qué |
 |---|---|---|---|---|
-| A. Funciones y transacción | Integrante 1 | `007_funciones.sql`, `012_procedimientos.sql`, `03_demo_funciones_transaccion.sql`, `06_demo_transacciones.sql`, `07_demo_procedimientos.sql`, `09_funciones_y_transaccion.md` | Sí | Borrador del SQL, de las demos y del documento |
+| A. Funciones y transacción | Kevin Arbey Pinzon Sierra | `007_funciones.sql`, `012_procedimientos.sql`, `03_demo_funciones_transaccion.sql`, `06_demo_transacciones.sql`, `07_demo_procedimientos.sql`, `09_funciones_y_transaccion.md` | Sí | Borrador del SQL, de las demos y del documento |
 | B. Triggers y respaldos | Jimmy Andrés Huertas Novoa | `008_triggers.sql`, `04_demo_triggers.sql`, `operacion/*.bat`, `10_triggers.md`, `11_respaldos.md` | Sí | Apoyo en triggers, demo y documentación; mayor asistencia en los scripts de respaldo y restauración; revisión de los entregables |
 | C. Seguridad y normalización | Integrante 3 | `009_roles_y_vistas.sql`, `05_demo_seguridad.sql`, `12_seguridad.md`, `06_normalizacion.md` | Sí | Auditoría de normalización, migración 009, demo y documento de seguridad |
 | D. Documentación y cierre | Integrante 4 (Jhoan) | `05_diccionario_datos.md`, `13_declaracion_ia.md`, `14_documento_final.md`, `README.md` | Sí | Ver más abajo |
