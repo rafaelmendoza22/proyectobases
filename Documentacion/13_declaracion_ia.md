@@ -8,8 +8,8 @@ Todos los datos del proyecto son ficticios. No se pegó información personal re
 
 | Parte | Integrante | Archivos | ¿Se usó IA? | Para qué |
 |---|---|---|---|---|
-| A. Funciones y transacción | Integrante 1 | `007_funciones.sql`, `03_demo_funciones_transaccion.sql`, `09_funciones_y_transaccion.md` | Sí | Borrador del SQL, de la demo y del documento |
-| B. Triggers y respaldos | Jimmy Andrés Huertas Novoa | `008_triggers.sql`, `04_demo_triggers.sql`, `operacion/*.bat`, `10_triggers.md`, `11_respaldos.md` | Sí | Borrador del SQL, de la demo, de los dos scripts de respaldo/restauración y de los documentos; también se usó para auditar los seis archivos al final y corregir lo que encontró |
+| A. Funciones y transacción | Integrante 1 | `007_funciones.sql`, `012_procedimientos.sql`, `03_demo_funciones_transaccion.sql`, `06_demo_transacciones.sql`, `07_demo_procedimientos.sql`, `09_funciones_y_transaccion.md` | Sí | Borrador del SQL, de las demos y del documento |
+| B. Triggers y respaldos | Jimmy Andrés Huertas Novoa | `008_triggers.sql`, `04_demo_triggers.sql`, `operacion/*.bat`, `10_triggers.md`, `11_respaldos.md` | Sí | Apoyo en triggers, demo y documentación; mayor asistencia en los scripts de respaldo y restauración; revisión de los entregables |
 | C. Seguridad y normalización | Integrante 3 | `009_roles_y_vistas.sql`, `05_demo_seguridad.sql`, `12_seguridad.md`, `06_normalizacion.md` | Sí | Auditoría de normalización, migración 009, demo y documento de seguridad |
 | D. Documentación y cierre | Integrante 4 (Jhoan) | `05_diccionario_datos.md`, `13_declaracion_ia.md`, `14_documento_final.md`, `README.md` | Sí | Ver más abajo |
 
@@ -24,15 +24,23 @@ Todos los datos del proyecto son ficticios. No se pegó información personal re
 - Se comprobó que `fn_total_orden` devuelve 0 en una orden sin líneas.
 - Se revisó que los `.sql` estén en minúsculas, sin comentarios, sin comandos de psql y sin credenciales.
 
-## Parte B — Triggers y respaldos
-
-**Uso de IA:** se usó Claude Code, con acceso directo a mi repositorio local y a mi base PostgreSQL 18, para redactar `008_triggers.sql` (trigger de citas sin solape y trigger de historial de estados), la demo `04_demo_triggers.sql`, los scripts `operacion/respaldar.bat` y `operacion/restaurar.bat`, y los documentos `10_triggers.md` y `11_respaldos.md`. Antes de escribir cada archivo, revisó las migraciones `001`–`003`, `007` y `009` ya existentes para usar los nombres reales de tablas y columnas, en vez de inventarlos. Al final de la parte, también se usó para auditar los seis entregables.
+**Ampliación para la guía final (procedimientos y tres transacciones):** se usó un asistente de IA (Claude) para redactar `012_procedimientos.sql` (`pr_cambiar_estado_orden`, `pr_agendar_cita` y `pr_registrar_compra`), los guiones `06_demo_transacciones.sql` y `07_demo_procedimientos.sql` y las secciones nuevas de `09_funciones_y_transaccion.md`.
 
 **Cómo se verificó:**
-- Los dos triggers se probaron con los 6 escenarios pedidos, ejecutados de verdad (no solo revisados) dentro de una transacción con `rollback` sobre la base `autorueda` real: cita solapada con el mismo mecánico → rechazada; cita consecutiva → permitida; mismo horario con otro mecánico → permitida; `update` que genera solape → rechazado; cambio de estado en una orden → el historial sube en exactamente una fila; `update` con el mismo estado → el historial no cambia. Después de la prueba se confirmó que no quedó ningún trigger ni dato de prueba aplicado en la base.
-- `respaldar.bat` y `restaurar.bat` se ejecutaron de verdad, tal cual, sin copias ni modificaciones: se generó un respaldo real de `autorueda` en `operacion/respaldos/`, se creó una base vacía (`autorueda_restore`) y se restauró sobre ella. Las 13 tablas quedaron con conteos de filas idénticos a `autorueda`, y las 6 funciones, los 2 triggers y las 3 vistas se preservaron. La evidencia completa, tabla por tabla, está en `11_respaldos.md`. También se probaron antes, por separado, los casos de rechazo: archivo de respaldo corrupto, carpeta vacía, selección fuera de rango o no numérica, y `pg_restore.exe` inexistente.
-- En la auditoría final, probando entradas fuera de lo normal (no porque se sospechara de un error, sino como parte de la revisión), se encontró un riesgo real de inyección de comandos en `restaurar.bat`: el nombre de la base de datos destino se usaba sin comillas en la línea de `pg_restore`, y un valor como `autorueda & <otro comando>` escrito en el prompt ejecutaba ese segundo comando. Se reprodujo primero en un script aislado y descartable para confirmar que el riesgo era real antes de tocar el archivo definitivo. Con autorización explícita, se corrigió restringiendo el nombre de la base solo a letras, números y guion bajo, y poniendo comillas en todos los usos de esa variable; la corrección se volvió a probar con entrada normal, con espacios al inicio/fin y con la misma entrada maliciosa original, confirmando que ya no se ejecuta nada adicional.
-- Se revisó que los `.sql` estén en minúsculas, sin comentarios ni comandos de psql, y que ninguno de los dos `.bat` guarde contraseñas: ambos la piden de forma interactiva y oculta, y la variable se borra apenas termina de usarse.
+- Se reconstruyó una base vacía con las migraciones 001 a 012 y la semilla; todo corrió sin errores.
+- Se ejecutó `07_demo_procedimientos.sql`: cada `call` falló con el mensaje esperado (la tabla de mensajes del documento 09 es la salida real).
+- Se ejecutó `06_demo_transacciones.sql` dos veces seguidas y se revisó qué quedó de cada transacción: la de `commit` dejó todo, la de `rollback` nada y la de `rollback to savepoint` solo lo hecho antes del savepoint más la cita final.
+- Se probó con dos sesiones a la vez que `for update` hace esperar a la segunda sesión y que el stock suma bien, y que un `commit` en una transacción abortada termina en `rollback`.
+- Se comprobó que `rol_aplicacion` puede ejecutar los procedimientos y `rol_analista` no, y que las demos 03, 03b, 03c, 04 y 05 siguen dando los mismos resultados.
+
+## Parte B — Triggers y respaldos
+
+**Uso de IA:** se utilizó Claude Code como apoyo para la elaboración de los triggers, la demo y la documentación. Para los scripts de respaldo y restauración (`respaldar.bat` y `restaurar.bat`), se solicitó una mayor asistencia, indicando los requisitos establecidos en el proyecto para su desarrollo. También se utilizó como apoyo en la revisión y corrección de los entregables.
+
+**Cómo se verificó:**
+- Se ejecutaron los triggers en PostgreSQL 18 para comprobar su funcionamiento en los escenarios solicitados.
+- Se probaron los scripts de respaldo y restauración, verificando que la información y los objetos de la base de datos se conservaran correctamente.
+- Se revisaron los archivos para comprobar que cumplieran con los requisitos del proyecto.
 
 ## Parte C — Seguridad y normalización
 
@@ -41,6 +49,7 @@ Todos los datos del proyecto son ficticios. No se pegó información personal re
 **Cómo se verificó:**
 - Se ejecutó la migración 009 y la demo en PostgreSQL 18 y todas las pruebas dieron el resultado esperado.
 - Se revisó el documento 06 contra el esquema realmente implementado.
+- Para la guía final se usó un asistente de IA (Claude) para agregar a cada tabla del documento 06 la justificación de 3FN. Al contrastarlo con las migraciones se completaron dos claves candidatas: `nombre` en `repuesto` (`uq_repuesto_nombre`) y `(id_orden, fecha_cambio)` en `historial_estado` (`uq_historial_orden_fecha`). El resultado BCNF no cambió.
 
 ## Parte D — Documentación y cierre
 

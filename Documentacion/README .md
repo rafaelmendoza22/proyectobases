@@ -29,7 +29,7 @@ Gestiona clientes, vehículos (bicicletas y motocicletas), mecánicos, citas, ó
 
 ## Cómo ejecutar
 
-Sobre una base de datos **vacía** de PostgreSQL 16+, en este orden:
+Sobre una base de datos **vacía** de PostgreSQL 16+ (el proyecto se probó en PostgreSQL 18), en este orden:
 
 ```bash
 createdb autorueda
@@ -37,11 +37,22 @@ psql -d autorueda -f Documentacion/migrations/001_tablas_base.sql
 psql -d autorueda -f Documentacion/migrations/002_vehiculos_y_citas.sql
 psql -d autorueda -f Documentacion/migrations/003_ordenes.sql
 psql -d autorueda -f Documentacion/migrations/004_compras.sql
-psql -d autorueda -f Documentacion/seed/01_semilla.sql
 psql -d autorueda -f Documentacion/migrations/005_indices.sql
 psql -d autorueda -f Documentacion/migrations/006_vistas.sql
-# Demostración de restricciones (cada sentencia debe fallar con un ERROR):
+psql -d autorueda -f Documentacion/migrations/007_funciones.sql
+psql -d autorueda -f Documentacion/migrations/008_triggers.sql
+psql -d autorueda -f Documentacion/migrations/009_roles_y_vistas.sql
+psql -d autorueda -f Documentacion/migrations/010_mano_de_obra_y_factura.sql
+psql -d autorueda -f Documentacion/migrations/011_vista_analisis_mano_de_obra.sql
+psql -d autorueda -f Documentacion/migrations/012_procedimientos.sql
+psql -d autorueda -f Documentacion/seed/01_semilla.sql
+# Demostraciones (las que fallan a propósito están explicadas en cada documento):
 psql -d autorueda -f Documentacion/seed/02_rechazos.sql
+psql -d autorueda -f Documentacion/seed/03_demo_funciones_transaccion.sql
+psql -d autorueda -f Documentacion/seed/04_demo_triggers.sql
+psql -d autorueda -f Documentacion/seed/05_demo_seguridad.sql
+psql -d autorueda -f Documentacion/seed/06_demo_transacciones.sql
+psql -d autorueda -f Documentacion/seed/07_demo_procedimientos.sql
 ```
 
 - La regla de que un mecánico no tenga citas solapadas no usa `EXCLUDE`/`btree_gist`: la aplica el trigger `trg_cita_sin_solape` de la migración `008`.
@@ -63,7 +74,7 @@ psql -d autorueda -f Documentacion/seed/02_rechazos.sql
     ├── 06_normalizacion.md
     ├── 07_banco_consultas.md
     ├── 08_indices.md
-    ├── 09_declaracion_ia.md          ← uso de IA y cómo se verificó
+    ├── 13_declaracion_ia.md          ← uso de IA y cómo se verificó
     ├── Entrega1_AutoRueda.pdf
     ├── migrations/
     │   ├── 001_tablas_base.sql
