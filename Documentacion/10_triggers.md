@@ -49,3 +49,51 @@ No se crea ningún trigger de descuento de inventario (eso ya lo hace `fn_regist
 | 6 | `UPDATE` de la orden 2 fijando el mismo `estado` que ya tenía | El conteo de `historial_estado` para esa orden no cambia |
 
 Los conteos exactos "antes" de los casos 5 y 6 dependen de cuántos cambios de estado tenga ya cada orden en la semilla cargada (en las pruebas realizadas sobre `seed/01_semilla.sql` ambas partían de 3); lo que debe verificarse es que el caso 5 suma exactamente una fila y el caso 6 no suma ninguna, no un número absoluto fijo.
+
+## 6. Justificación de cada disparador
+
+| | `trg_cita_sin_solape` | `trg_orden_historial` |
+|---|---|---|
+| Momento | `before` | `after` |
+| Evento | `insert or update` sobre `cita` | `update of estado` sobre `orden_servicio` |
+| Nivel | por fila (`for each row`) | por fila (`for each row`) |
+| ¿Se aplaza? | No (un `before` no se puede aplazar) | No |
+
+### Por qué `before` y por qué `after`
+
+- **`trg_cita_sin_solape` es `before`** porque su trabajo es **impedir** que la fila se guarde. Corre antes de escribir la cita, así que si encuentra un cruce lanza `raise exception` y la fila nunca llega a la tabla. Si fuera `after`, la cita ya estaría escrita y habría que deshacerla.
+- **`trg_orden_historial` es `after`** porque es una **bitácora**: debe registrar un cambio que ya ocurrió. Si corriera antes y otra regla rechazara el `update` (por ejemplo un `check` de `orden_servicio`), quedaría en el historial un cambio que nunca pasó. Corriendo después, solo se registra lo que de verdad se guardó.
+
+### Por qué por fila y no por sentencia
+
+- Un trigger por sentencia corre una sola vez por `insert`/`update`, aunque la sentencia toque muchas filas, y no tiene `new` ni `old` de cada fila.
+- `trg_cita_sin_solape` necesita `new.id_mecanico`, `new.fecha`, `new.hora_inicio` y `new.hora_fin` de **cada** cita para compararla con las demás; por eso es por fila.
+- `trg_orden_historial` necesita `old.estado` y `new.estado` de **cada** orden para escribir una fila de historial por orden; por eso es por fila.
+
+### Por qué no se aplazan
+
+- En PostgreSQL solo se pueden aplazar (`deferrable initially deferred`) los `constraint trigger`, que son `after ... for each row`. Un `before` nunca se aplaza, así que `trg_cita_sin_solape` se revisa en el momento.
+- **Citas:** conviene revisarlas en el momento: el error sale en la sentencia que lo causa y no al final de la transacción, cuando ya no es claro qué falló. Aplazarlo solo serviría para intercambiar dos citas con un único `update` (ver caso B abajo); ese caso es raro y se resuelve en tres pasos, por eso no vale la pena.
+- **Historial:** no hay nada que esperar. La fila de historial se escribe en la misma transacción que el `update`; si la transacción se deshace con `rollback`, el historial también se deshace. Aplazarlo no cambiaría el resultado.
+
+## 7. Pruebas adicionales
+
+Se ejecutaron sobre la base de trabajo dentro de `begin` ... `rollback`, sin dejar cambios.
+
+| Caso | Qué se hizo | Resultado obtenido |
+|---|---|---|
+| A | Un solo `insert` con dos citas del mismo mecánico que se cruzan (08:00–09:00 y 08:30–09:30) | Error del trigger en la segunda fila; la sentencia completa se deshace y no queda ninguna de las dos citas |
+| B | Intercambiar dos citas (08:00 ↔ 10:00) con un único `update` | Rechazado: el trigger revisa fila por fila y, al mover la primera, todavía ve a la otra en ese horario |
+| C | El mismo intercambio en tres pasos (una cita pasa por un horario libre, 12:00) | Aceptado; las citas quedan intercambiadas |
+| D | Un `update` que cambia el estado de las órdenes 1, 2 y 3 a la vez | El historial de esas órdenes pasa de 9 a 12 filas: una por orden, porque el trigger es por fila |
+
+## 8. Límite con dos usuarios a la vez
+
+`trg_cita_sin_solape` busca cruces entre las citas **ya visibles** para la transacción. Con el nivel por defecto (`read committed`), si dos usuarios agendan al mismo mecánico en horarios que se cruzan exactamente al mismo tiempo, ninguno ve la cita del otro porque aún no está confirmada, y las dos podrían guardarse. Esta anomalía se llama *write skew* (sesgo de escritura). La evita el nivel `serializable`: PostgreSQL detecta el conflicto y aborta una de las dos transacciones, que se debe reintentar. En el taller, con una sola persona agendando a la vez, el riesgo es bajo, pero se documenta como límite conocido.
+
+**Prueba con dos sesiones simultáneas.** La sesión 1 inserta una cita del mecánico 1 de 08:00 a 09:00 y espera 3 segundos antes de confirmar; mientras tanto, la sesión 2 inserta otra del mismo mecánico de 08:30 a 09:30 y confirma. Las citas de prueba se borraron al terminar.
+
+| Nivel de aislamiento | Resultado | Citas guardadas |
+|---|---|---|
+| `read committed` (por defecto) | Las dos sesiones confirman sin error | 2 (se cruzan: ocurre la anomalía) |
+| `serializable` | La sesión 1 falla al confirmar: "no se pudo serializar el acceso debido a dependencias read/write entre transacciones" | 1 |
