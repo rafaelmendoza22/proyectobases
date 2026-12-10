@@ -1,6 +1,6 @@
 # 09. Funciones de negocio y operación transaccional
 
-Archivos: `migrations/007_funciones.sql` y `seed/03_demo_funciones_transaccion.sql`. Parte A (Integrante 1).
+Archivos: `migrations/007_funciones.sql`, `migrations/012_procedimientos.sql`, `seed/03_demo_funciones_transaccion.sql`, `seed/06_demo_transacciones.sql` y `seed/07_demo_procedimientos.sql`. Parte A (Integrante 1).
 
 ## fn_total_orden (lenguaje SQL)
 
@@ -62,3 +62,104 @@ Hasta la migración 009 el esquema solo guardaba repuestos, así que `fn_total_o
 La mano de obra se guarda como columna y no se calcula, porque es un dato que el mecánico decide y no se deriva de otras tablas. El total de la factura sí se calcula, para no guardar un dato derivado. Demo: `seed/03c_demo_factura_mano_de_obra.sql`; su última instrucción provoca el error de valor negativo a propósito.
 
 **Impacto en el equipo:** `v_analisis_ordenes` (Parte C) calcula su total solo con repuestos; la Parte C decide si lo conserva así o suma `mano_de_obra`. La Parte D debe agregar la columna al diccionario, al esquema y al diagrama.
+
+## Procedimientos (migración 012)
+
+Una **función** devuelve un valor y se llama dentro de un `select`. Un **procedimiento** no devuelve nada: hace un trabajo completo del negocio y se ejecuta con `call`. Creamos tres procedimientos. Los tres siguen las mismas reglas:
+
+- Antes de hacer algo, **comprueban que exista** lo que reciben (orden, vehículo, mecánico, proveedor, repuesto).
+- Si algo está mal, fallan con `raise exception` y un mensaje claro que dice qué falló y con qué dato.
+- Todos los parámetros empiezan por `p_` y las variables por `v_`, así que **ningún parámetro se llama como una columna**. Si un parámetro se llamara `id_orden`, en `where id_orden = id_orden` PostgreSQL no sabría cuál es cuál.
+- No hacen `commit` ni `rollback` por dentro. Así se pueden usar dentro de una transacción más grande, como en el guion de la siguiente sección.
+- Solo `rol_aplicacion` los puede ejecutar. Se le quitó el permiso a `public`, igual que con las funciones de la migración 009.
+
+### `pr_cambiar_estado_orden(p_id_orden, p_estado_nuevo)`
+
+Mueve una orden por el flujo `recibido → en_reparacion → listo → entregado`.
+
+1. Revisa que el estado nuevo sea uno de los cuatro válidos.
+2. Busca la orden con `for update` (la bloquea mientras dura la transacción). Si no existe, falla.
+3. Si la orden ya está `entregado`, falla: una orden entregada no cambia más.
+4. Si el estado nuevo es igual al actual o va hacia atrás (por ejemplo de `listo` a `en_reparacion`), falla. Sí se permite avanzar más de un paso.
+5. Actualiza el estado. Si el nuevo estado es `entregado`, pone la fecha de entrega; si no, la deja vacía. Así se cumple el `check` `ck_orden_entrega_coherente`.
+
+Al actualizar `estado`, se dispara `trg_orden_historial` y queda la fila en el historial. Este procedimiento sirve para mostrar en la sustentación un disparador actuando.
+
+### `pr_agendar_cita(p_id_vehiculo, p_id_mecanico, p_fecha, p_hora_inicio, p_hora_fin, p_motivo)`
+
+Agenda una cita.
+
+1. Revisa que el vehículo exista.
+2. Revisa que el mecánico exista y esté activo.
+3. Revisa que el mecánico pueda atender ese tipo de vehículo: uno de `bicicletas` no atiende motos y uno de `motos` no atiende bicicletas. Los de `ambos` atienden todo.
+4. Revisa que la fecha y las horas no vengan vacías y que la hora de fin sea después de la de inicio.
+5. Inserta la cita. Si se cruza con otra del mismo mecánico, la rechaza el disparador `trg_cita_sin_solape`.
+
+### `pr_registrar_compra(p_id_proveedor, p_id_repuesto, p_cantidad, p_costo_unitario)`
+
+Registra la compra de un repuesto que ya llegó al taller.
+
+1. Revisa que la cantidad sea mayor que cero y que el costo no sea negativo.
+2. Revisa que el proveedor exista y esté activo.
+3. Revisa que el repuesto exista y lo bloquea con `for update`.
+4. Crea la compra con estado `recibida`, su línea en `detalle_compra` y suma la cantidad al stock.
+
+Las tres escrituras van juntas: si una falla, la sentencia `call` completa se deshace y no queda una compra sin su línea ni stock sumado sin compra.
+
+### Procedimientos fallando (`07_demo_procedimientos.sql`)
+
+Cada `call` de este guion falla a propósito. Resultados obtenidos al ejecutarlo sobre una base reconstruida desde cero:
+
+| Llamada | Mensaje |
+|---|---|
+| `pr_cambiar_estado_orden(999999, 'listo')` | la orden 999999 no existe |
+| `pr_cambiar_estado_orden(1, 'cancelado')` | el estado cancelado no es valido; use recibido, en_reparacion, listo o entregado |
+| `pr_cambiar_estado_orden(1, 'listo')` | la orden 1 ya fue entregada y no puede cambiar de estado |
+| `pr_agendar_cita(999999, 1, ...)` | el vehiculo 999999 no existe |
+| `pr_agendar_cita(1753, 8, ...)` | el mecanico 8 esta inactivo y no puede recibir citas |
+| `pr_agendar_cita(1753, 4, ...)` | el mecanico 4 es de bicicletas, no puede atender un vehiculo de tipo moto |
+| `pr_agendar_cita(1753, 2, ..., '10:00', '09:00', ...)` | la hora de fin (09:00:00) debe ser posterior a la hora de inicio (10:00:00) |
+| `pr_registrar_compra(999999, 290, 5, 1000)` | el proveedor 999999 no existe |
+| `pr_registrar_compra(1, 999999, 5, 1000)` | el repuesto 999999 no existe |
+| `pr_registrar_compra(1, 290, 0, 1000)` | la cantidad comprada debe ser mayor que cero (recibido: 0) |
+
+El último bloque, dentro de `begin` ... `rollback`, crea una orden, la pasa a `listo` (el historial registra `recibido → listo`) e intenta devolverla a `en_reparacion`. Falla con: "la orden ... esta en estado listo y no puede pasar a en_reparacion". El `rollback` deshace todo.
+
+> **En pgAdmin 4:** el Query Tool se detiene en el primer error. Para la demostración, selecciona un `call` y ejecuta solo esa línea (F5). Con `psql` el guion corre completo y muestra todos los errores.
+
+## Guion de tres transacciones (`06_demo_transacciones.sql`)
+
+El guion empieza borrando las citas de prueba del mecánico 1 en las fechas 2030-02-04 y 2030-02-05, para poder correrlo varias veces. Las tres transacciones usan los procedimientos de la migración 012.
+
+| Transacción | Qué hace | Cómo termina | Qué queda |
+|---|---|---|---|
+| 1 | Crea una orden, la pasa a `en_reparacion` y registra una compra de 10 unidades del repuesto 290 | `commit` | Todo: la orden en `en_reparacion`, una fila de historial `recibido → en_reparacion` y el stock del 290 sube 10 |
+| 2 | Agenda una cita el 2030-02-04 y pasa la orden de la transacción 1 a `listo` | `rollback` | Nada: la cita no existe, la orden sigue en `en_reparacion` y el historial sigue con 1 fila |
+| 3 | Registra una compra de 5 unidades del repuesto 291, crea el `savepoint sp_citas`, agenda una cita de 08:00 a 09:00 y luego otra de 08:30 a 09:30 que se cruza | `rollback to savepoint sp_citas`, agenda otra cita de 09:00 a 10:00 y `commit` | La compra (el stock del 291 sube 5) y solo la cita de 09:00 a 10:00 |
+
+**Resultados obtenidos** sobre una base reconstruida desde cero: el stock del repuesto 290 pasó de 44 a 54; dentro de la transacción 2 se veían 1 cita y el estado `listo`, y después del `rollback` 0 citas y el estado `en_reparacion`; el stock del 291 pasó de 51 a 56 y el 2030-02-05 quedó una sola cita, la de 09:00 a 10:00. Al correr el guion por segunda vez el resultado fue el mismo.
+
+### Qué deshace el `rollback to savepoint`
+
+`rollback to savepoint sp_citas` deshace **todo lo que se hizo después del savepoint**, no solo la sentencia que falló. Por eso en la transacción 3 también se deshizo la cita de 08:00 a 09:00, aunque esa sí había entrado bien. Lo que se hizo **antes** del savepoint (la compra del 291) se conserva, y la transacción sigue abierta para continuar y hacer `commit`.
+
+### Qué pasa si una sentencia falla dentro de una transacción
+
+En PostgreSQL, cuando una sentencia falla dentro de `begin`, la transacción queda **abortada**: cualquier otra sentencia se rechaza hasta que se cierre o se vuelva a un savepoint. En el guion se ve en la consulta que va justo después del error. Lo que respondió PostgreSQL fue:
+
+> transacción abortada, las órdenes serán ignoradas hasta el fin de bloque de transacción
+
+Desde ahí hay dos salidas:
+
+- `rollback`: se pierde toda la transacción.
+- `rollback to savepoint`: se pierde solo lo hecho después del savepoint, y se puede seguir.
+
+Si en ese estado se escribe `commit`, PostgreSQL no confirma nada: hace `rollback`. **Comprobado:** dentro de `begin` registramos una compra del repuesto 292 (bien) y luego otra con cantidad 0 (falla). Al escribir `commit`, PostgreSQL respondió `ROLLBACK` y no quedó ninguna de las dos compras.
+
+> **En pgAdmin 4:** el Query Tool se detiene en el error de la transacción 3. Selecciona desde `rollback to savepoint sp_citas;` hasta el final y ejecuta esa selección (F5). Con `psql` el guion corre completo.
+
+### Dos usuarios a la vez
+
+- **Inventario:** `fn_registrar_uso_repuesto`, `pr_registrar_compra` y `pr_cambiar_estado_orden` leen la fila con `for update`. Si dos usuarios tocan el mismo repuesto o la misma orden al mismo tiempo, el segundo espera a que el primero termine. Así se evita la **actualización perdida**, que es cuando los dos leen el mismo stock y uno borra el cambio del otro. Esto funciona incluso con `read committed`, el nivel por defecto. **Comprobado con dos sesiones:** la sesión 1 registró una compra de 10 unidades del repuesto 293 y esperó 3 segundos antes del `commit`; mientras tanto, la sesión 2 registró otra de 5 unidades del mismo repuesto. La sesión 2 quedó esperando unos 2 segundos, hasta que la 1 confirmó, y el stock pasó de 21 a 36: se sumaron las 15 unidades y no se perdió ninguna.
+- **Citas:** el caso de dos citas cruzadas agendadas al mismo tiempo, que se evita con `serializable`, está explicado y probado en `10_triggers.md`, sección 8.
+

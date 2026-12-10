@@ -53,6 +53,7 @@ El diccionario completo, con tipo, nulabilidad, significado y marca de dato pers
 
 - **Funciones** (`007_funciones.sql`): `fn_total_orden` calcula el total de una orden y `fn_registrar_uso_repuesto` valida el stock, inserta la línea con el precio congelado y descuenta el stock. Documento `09_funciones_y_transaccion.md`.
 - **Transacción:** registrar una orden con varios repuestos es todo-o-nada. Si falta stock, el `rollback` deja la base como estaba; sin transacción quedaría una orden a medias, con repuestos cobrados y stock descontado.
+- **Procedimientos** (`012_procedimientos.sql`): `pr_cambiar_estado_orden`, `pr_agendar_cita` y `pr_registrar_compra`, que se ejecutan con `call`, comprueban que exista lo que reciben y fallan con `raise exception` y un mensaje claro. El guion `06_demo_transacciones.sql` tiene tres transacciones (`commit`, `rollback` y `rollback to savepoint`) y `07_demo_procedimientos.sql` muestra los procedimientos fallando. Documento `09_funciones_y_transaccion.md`.
 - **Triggers** (`008_triggers.sql`): `trg_cita_sin_solape` (validación) y `trg_orden_historial` (auditoría). Documento `10_triggers.md`.
 - **Seguridad** (`009_roles_y_vistas.sql`): `rol_aplicacion`, `rol_analista` y la vista `v_analisis_ordenes`. Documento `12_seguridad.md`.
 - **Respaldos** (`operacion/respaldar.bat` y `restaurar.bat`): `pg_dump -Fc` y `pg_restore` sobre una base vacía, con contraseña pedida al ejecutar y restauración probada con conteos iguales. Documento `11_respaldos.md`.
@@ -68,9 +69,9 @@ El diccionario completo, con tipo, nulabilidad, significado y marca de dato pers
 
 1. Instalar PostgreSQL 18 y pgAdmin 4.
 2. Crear una base vacía (por ejemplo `autorueda`) y abrir el Query Tool sobre ella.
-3. Ejecutar en orden las migraciones de `migrations/`: 001 a 004 (tablas), 005 (índices), 006 (vistas), 007 (funciones), 008 (triggers) y 009 (roles y vista restringida).
+3. Ejecutar en orden las migraciones de `migrations/`: 001 a 004 (tablas), 005 (índices), 006 (vistas), 007 (funciones), 008 (triggers), 009 (roles y vista restringida), 010 y 011 (mano de obra y factura) y 012 (procedimientos).
 4. Cargar `seed/01_semilla.sql` (volumen grande, determinista).
-5. Ejecutar las demos en orden: `03_demo_funciones_transaccion.sql`, `04_demo_triggers.sql` y `05_demo_seguridad.sql`. `02_rechazos.sql` muestra los rechazos de las restricciones.
+5. Ejecutar las demos en orden: `03_demo_funciones_transaccion.sql`, `04_demo_triggers.sql`, `05_demo_seguridad.sql`, `06_demo_transacciones.sql` y `07_demo_procedimientos.sql`. `02_rechazos.sql` muestra los rechazos de las restricciones.
 6. Comprobar los conteos por tabla y que las dos vistas devuelven filas.
 7. Para respaldar y restaurar, usar los scripts de `operacion/` desde la consola; piden la contraseña al ejecutar.
 

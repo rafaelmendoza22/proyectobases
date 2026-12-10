@@ -10,7 +10,7 @@ Privilegios mínimos: cada rol recibe solo lo que necesita para su trabajo. Los 
 
 | Rol | Para qué existe | Qué puede hacer |
 |---|---|---|
-| `rol_aplicacion` | La aplicación del taller | `select`, `insert` y `update` sobre las tablas, uso de las secuencias de los identificadores y ejecución de las funciones. `delete` solo sobre `detalle_orden_repuesto` y `detalle_compra`. |
+| `rol_aplicacion` | La aplicación del taller | `select`, `insert` y `update` sobre las tablas, uso de las secuencias de los identificadores y ejecución de las funciones y de los procedimientos de la migración 012. `delete` solo sobre `detalle_orden_repuesto` y `detalle_compra`. |
 | `rol_analista` | Consultas de análisis | `select` únicamente sobre `v_analisis_ordenes`. |
 
 Ambos roles se crean con `nologin`: no tienen contraseña ni permiten conexión directa. Se usan con `set role` desde un usuario administrador. Así el repositorio no contiene ninguna credencial.
@@ -19,7 +19,7 @@ Ambos roles se crean con `nologin`: no tienen contraseña ni permiten conexión 
 - `delete` sobre `orden_servicio`, `historial_estado` y `garantia`. Son historial y compromisos con el cliente, y coincide con las políticas `RESTRICT` del esquema.
 - Ninguna sentencia de definición de datos (`create`, `alter`, `drop`).
 
-**Qué no puede hacer `rol_analista`:** leer cualquier tabla, insertar, actualizar, borrar o ejecutar funciones.
+**Qué no puede hacer `rol_analista`:** leer cualquier tabla, insertar, actualizar, borrar o ejecutar funciones o procedimientos. Se comprobó con `set role rol_analista`: `call pr_agendar_cita(...)` falla con "permiso denegado al procedimiento pr_agendar_cita".
 
 ## 3. Vista restringida: `v_analisis_ordenes`
 
@@ -66,4 +66,4 @@ Las pruebas usan `id = -1` en los `delete` y el `update` para no modificar datos
 
 ## 7. Orden de ejecución
 
-`001`–`006` → `007` (funciones) → `008` (triggers) → `009` (roles y vista) → semillas `01` y `02` → demos `03`, `04` y `05`.
+`001`–`006` → `007` (funciones) → `008` (triggers) → `009` (roles y vista) → `010`–`011` (mano de obra) → `012` (procedimientos, que conceden su propio permiso a `rol_aplicacion`) → semillas `01` y `02` → demos `03` a `07`.

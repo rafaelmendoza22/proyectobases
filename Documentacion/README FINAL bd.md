@@ -9,8 +9,8 @@ Proyecto de Bases de Datos — Ingeniería de Sistemas, Universidad Popular del 
 ## Estructura
 
 ```
-migrations/       001 a 009: esquema, índices, vistas, funciones, triggers y roles
-seed/             01 a 05: semilla de datos y demos
+migrations/       001 a 012: esquema, índices, vistas, funciones, triggers, roles y procedimientos
+seed/             01 a 07: semilla de datos y demos
 operacion/        respaldar.bat y restaurar.bat
 Documentacion/    01 a 14: documentación completa
 ```
@@ -20,9 +20,9 @@ Documentacion/    01 a 14: documentación completa
 Requisitos: PostgreSQL 18 (la guía pide 16 o superior) y pgAdmin 4.
 
 1. Crear una base vacía y abrir el Query Tool sobre ella.
-2. Ejecutar en orden las migraciones de `migrations/`, de la 001 a la 009.
+2. Ejecutar en orden las migraciones de `migrations/`, de la 001 a la 012.
 3. Ejecutar `seed/01_semilla.sql`.
-4. Ejecutar las demos: `seed/03_demo_funciones_transaccion.sql`, `seed/04_demo_triggers.sql` y `seed/05_demo_seguridad.sql`. `seed/02_rechazos.sql` muestra los rechazos de las restricciones.
+4. Ejecutar las demos: `seed/03_demo_funciones_transaccion.sql`, `seed/04_demo_triggers.sql`, `seed/05_demo_seguridad.sql`, `seed/06_demo_transacciones.sql` (tres transacciones: `commit`, `rollback` y `rollback to savepoint`) y `seed/07_demo_procedimientos.sql` (procedimientos fallando). `seed/02_rechazos.sql` muestra los rechazos de las restricciones.
 
 No hay contraseñas en el repositorio: los scripts de `operacion/` las piden al ejecutar y los roles no tienen login. Todos los datos son ficticios.
 
@@ -38,7 +38,7 @@ No hay contraseñas en el repositorio: los scripts de `operacion/` las piden al 
 | 06 | Normalización | Auditoría hasta BCNF |
 | 07 | Banco de consultas | 10 consultas comentadas |
 | 08 | Índices | Los 12 índices y su justificación |
-| 09 | Funciones y transacción | Parte A |
+| 09 | Funciones, procedimientos y transacciones | Parte A |
 | 10 | Triggers | Parte B |
 | 11 | Respaldos | Parte B |
 | 12 | Seguridad | Parte C |
